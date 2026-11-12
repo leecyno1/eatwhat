@@ -24,6 +24,11 @@ void main() async {
 
   await EnvConfig.init();
   await AuthService.initialize();
+  // 调试构建默认登录共用测试账号，方便模拟器/真机验收一启动就是会员态。
+  // release 构建此调用为 no-op（kDebugMode 守卫），不影响线上登录流程。
+  if (kDebugMode && EnvConfig.v2DebugAutoLogin) {
+    await AuthService.autoLoginSeedForDebug();
+  }
   // Feed the system day/night signal before resolving the stored theme, then
   // keep following it so auto mode flips with the platform appearance.
   final dispatcher = WidgetsBinding.instance.platformDispatcher;
