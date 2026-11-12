@@ -16,11 +16,13 @@ import 'package:eatwhat_app/v2/features/auth/auth_sheet.dart';
 import 'package:eatwhat_app/v2/features/favorites/favorites_page.dart';
 import 'package:eatwhat_app/v2/features/home/controllers/home_recent_success_controller.dart';
 import 'package:eatwhat_app/v2/features/home/controllers/home_taste_deck_builder.dart';
+import 'package:eatwhat_app/v2/features/home/controllers/multi_requirement_composer.dart';
 import 'package:eatwhat_app/v2/features/home/widgets/bubble_ocean.dart';
 import 'package:eatwhat_app/v2/features/home/widgets/conditions_sheet.dart';
 import 'package:eatwhat_app/v2/features/home/widgets/fresh_physical_preference_stage.dart';
 import 'package:eatwhat_app/v2/features/home/widgets/home_overlays.dart';
 import 'package:eatwhat_app/v2/features/home/widgets/home_storefront.dart';
+import 'package:eatwhat_app/v2/features/home/widgets/multi_requirement_sheet.dart';
 import 'package:eatwhat_app/v2/features/home/widgets/pantry_ingredient_sheet.dart';
 import 'package:eatwhat_app/v2/features/home/widgets/taste_signature_panel.dart';
 import 'package:eatwhat_app/v2/features/home/widgets/theme_sheet.dart';
@@ -87,6 +89,9 @@ class _HomePageState extends State<HomePage>
   String _liveTranscript = '';
   String? _tasteCategory;
   TasteDeckSessionState? _session;
+
+  /// 最近一次多人忌口/想吃面板的结果，用于再次打开时回填编辑。
+  MultiRequirementResult? _multiRequirement;
   MealPlanningDirection _planningDirection = MealPlanningDirection.balanced;
   MealHabitSnapshot? _habitSnapshot;
   Map<String, int> _historyScores = const {};
@@ -434,6 +439,52 @@ class _HomePageState extends State<HomePage>
     );
   }
 
+  Future<void> _openMultiRequirementSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(sheetContext).size.height * 0.85,
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: AppPalette.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+          ),
+          child: MultiRequirementSheet(
+            initialEntries: _multiRequirement?.entries ?? const [],
+            onConfirm: _applyMultiRequirement,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// 把多人面板结果落到会话：自然语言回填输入槽（供 AI 与展示），忌口词与
+  /// 人数下发到结构化约束。忌口走结构化而非仅靠文本解析，才能可靠排除
+  /// “牛肉”等不在自由文本词表里的食材。多人面板独占忌口词，每次整体替换。
+  void _applyMultiRequirement(MultiRequirementResult result) {
+    _controller.value = TextEditingValue(
+      text: result.text,
+      selection: TextSelection.collapsed(offset: result.text.length),
+    );
+    final session = _session;
+    setState(() {
+      _multiRequirement = result;
+      if (session == null) return;
+      final existing = session.structuredConstraints;
+      _session = session.copyWith(
+        structuredConstraints: existing.copyWith(
+          dietaryRestrictions: result.dislikes,
+          partySize:
+              result.partySize > 0 ? result.partySize : existing.partySize,
+        ),
+      );
+    });
+  }
+
   Future<void> _openWeeklyReport() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -689,6 +740,7 @@ class _HomePageState extends State<HomePage>
       onVoiceStart: _startVoiceCapture,
       onVoiceEnd: _finishVoiceCapture,
       onSubmitted: _submitGeneration,
+      onMultiRequirement: _openMultiRequirementSheet,
     );
   }
 

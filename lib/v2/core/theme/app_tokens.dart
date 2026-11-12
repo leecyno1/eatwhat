@@ -33,51 +33,58 @@ class AppRadii {
   static BorderRadius get capsule => BorderRadius.circular(pill);
 }
 
+/// Daylight text styles for the V2 pages.
+///
+/// These are getters (not cached static fields) so the semantic ink resolves
+/// through [AppPalette] against the *active* skin on every read. Caching them
+/// in fields froze the color at first access, leaving text stuck on the
+/// startup skin's ink after a day/night or aesthetic switch — the
+/// "字体颜色被覆盖" defect. Metrics stay identical to [AppTypeNight].
 class AppType {
   const AppType._();
 
-  static TextStyle display = TextStyle(
-    fontSize: 32,
-    fontWeight: FontWeight.w900,
-    height: 1.08,
-    color: AppPalette.gardenInk,
-  );
+  static TextStyle get display => TextStyle(
+        fontSize: 32,
+        fontWeight: FontWeight.w900,
+        height: 1.08,
+        color: AppPalette.gardenInk,
+      );
 
-  static TextStyle title = TextStyle(
-    fontSize: 24,
-    fontWeight: FontWeight.w800,
-    height: 1.12,
-    color: AppPalette.gardenInk,
-  );
+  static TextStyle get title => TextStyle(
+        fontSize: 24,
+        fontWeight: FontWeight.w800,
+        height: 1.12,
+        color: AppPalette.gardenInk,
+      );
 
-  static TextStyle section = TextStyle(
-    fontSize: 18,
-    fontWeight: FontWeight.w800,
-    height: 1.2,
-    color: AppPalette.gardenInk,
-  );
+  static TextStyle get section => TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w800,
+        height: 1.2,
+        color: AppPalette.gardenInk,
+      );
 
-  static TextStyle body = TextStyle(
-    fontSize: 14,
-    fontWeight: FontWeight.w500,
-    height: 1.45,
-    color: AppPalette.inkSoft,
-  );
+  static TextStyle get body => TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        height: 1.45,
+        color: AppPalette.inkSoft,
+      );
 
-  static TextStyle label = TextStyle(
-    fontSize: 12,
-    fontWeight: FontWeight.w700,
-    height: 1.2,
-    color: AppPalette.inkSoft,
-  );
+  static TextStyle get label => TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        height: 1.2,
+        color: AppPalette.inkSoft,
+      );
 
-  static TextStyle microLabel = TextStyle(
-    fontSize: 11,
-    fontWeight: FontWeight.w800,
-    height: 1.15,
-    letterSpacing: 1.2,
-    color: AppPalette.inkMuted,
-  );
+  static TextStyle get microLabel => TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        height: 1.15,
+        letterSpacing: 1.2,
+        color: AppPalette.inkMuted,
+      );
 }
 
 class AppPalette {

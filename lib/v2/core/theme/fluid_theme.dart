@@ -38,7 +38,8 @@ class FluidTheme {
       useMaterial3: true,
       brightness: brightness,
       scaffoldBackgroundColor: canvas,
-      fontFamily: '.SF Pro Text',
+      fontFamily: skin.fontFamily,
+      fontFamilyFallback: skin.fontFamilyFallback,
       primaryColor: accent,
       colorScheme: ColorScheme.fromSeed(
         seedColor: accent,
@@ -135,9 +136,8 @@ class FluidTheme {
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: surface,
-        contentTextStyle: light
-            ? AppTypeNight.body
-            : AppTypeNight.body.copyWith(color: ink),
+        contentTextStyle:
+            light ? AppTypeNight.body : AppTypeNight.body.copyWith(color: ink),
         shape: RoundedRectangleBorder(borderRadius: AppRadii.card),
       ),
       bottomSheetTheme: BottomSheetThemeData(

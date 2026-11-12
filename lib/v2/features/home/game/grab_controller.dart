@@ -130,6 +130,7 @@ class GrabGestureHandler extends PositionComponent
         game.camera.globalToLocal(_fingerScreen.clone()),
         _fingerScreen.y,
         size.y,
+        dt: dt,
       );
     }
   }

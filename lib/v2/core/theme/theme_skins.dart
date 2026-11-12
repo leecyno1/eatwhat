@@ -25,6 +25,13 @@ class ThemeSkin {
     required this.accentSoft,
     this.assetSlug,
     this.hasAssets = false,
+    this.fontFamily = '.SF Pro Text',
+    this.fontFamilyFallback = const [
+      'PingFang SC',
+      'Noto Sans CJK SC',
+      'Heiti SC',
+      'sans-serif',
+    ],
   });
 
   /// The persisted theme mode this skin backs.
@@ -72,6 +79,15 @@ class ThemeSkin {
   /// True once this skin's accessory webp files are bundled. Skins whose
   /// assets have not landed yet fall back to the painted storefront.
   final bool hasAssets;
+
+  /// Per-skin display font. Uses platform system families so no new font
+  /// files are bundled; the [fontFamilyFallback] chain keeps CJK glyphs
+  /// rendering on Android where the Apple families are absent.
+  final String fontFamily;
+
+  /// Cross-platform fallback chain for [fontFamily]. The final entry is a
+  /// generic 'sans-serif' / 'serif' so every platform resolves a face.
+  final List<String> fontFamilyFallback;
 
   String get id => mode.name;
 
@@ -135,6 +151,8 @@ class ThemeSkins {
     accentSoft: Color(0xFFE5B79C),
     assetSlug: 'lacquer',
     hasAssets: true,
+    fontFamily: 'Kaiti SC',
+    fontFamilyFallback: ['Noto Serif CJK SC', 'Songti SC', 'serif'],
   );
 
   static const ThemeSkin celadon = ThemeSkin(
@@ -153,6 +171,8 @@ class ThemeSkins {
     accentSoft: Color(0xFFB9D3C6),
     assetSlug: 'celadon',
     hasAssets: true,
+    fontFamily: 'Songti SC',
+    fontFamilyFallback: ['Noto Serif CJK SC', 'serif'],
   );
 
   static const ThemeSkin neon = ThemeSkin(
@@ -171,6 +191,8 @@ class ThemeSkins {
     accentSoft: Color(0xFF63E6FF),
     assetSlug: 'neon',
     hasAssets: true,
+    fontFamily: 'Avenir Next',
+    fontFamilyFallback: ['PingFang SC', 'Noto Sans CJK SC', 'sans-serif'],
   );
 
   static const ThemeSkin ceramic = ThemeSkin(
@@ -189,6 +211,8 @@ class ThemeSkins {
     accentSoft: Color(0xFFB9B9B4),
     assetSlug: 'ceramic',
     hasAssets: true,
+    fontFamily: 'Helvetica Neue',
+    fontFamilyFallback: ['PingFang SC', 'Noto Sans CJK SC', 'sans-serif'],
   );
 
   static const ThemeSkin dunhuang = ThemeSkin(
@@ -207,6 +231,8 @@ class ThemeSkins {
     accentSoft: Color(0xFFC96F4A),
     assetSlug: 'dunhuang',
     hasAssets: true,
+    fontFamily: 'Kaiti SC',
+    fontFamilyFallback: ['Noto Serif CJK SC', 'Songti SC', 'serif'],
   );
 
   static const ThemeSkin diner = ThemeSkin(
@@ -225,6 +251,8 @@ class ThemeSkins {
     accentSoft: Color(0xFF3E8E8C),
     assetSlug: 'diner',
     hasAssets: true,
+    fontFamily: 'American Typewriter',
+    fontFamilyFallback: ['Noto Serif CJK SC', 'serif'],
   );
 
   static const ThemeSkin ukiyoe = ThemeSkin(
@@ -243,6 +271,8 @@ class ThemeSkins {
     accentSoft: Color(0xFFC34A36),
     assetSlug: 'ukiyoe',
     hasAssets: true,
+    fontFamily: 'Songti SC',
+    fontFamilyFallback: ['Noto Serif CJK SC', 'serif'],
   );
 
   static const ThemeSkin rosegold = ThemeSkin(
@@ -261,6 +291,8 @@ class ThemeSkins {
     accentSoft: Color(0xFFC98D76),
     assetSlug: 'rosegold',
     hasAssets: true,
+    fontFamily: 'Didot',
+    fontFamilyFallback: ['Songti SC', 'Noto Serif CJK SC', 'serif'],
   );
 
   static const ThemeSkin bamboo = ThemeSkin(
@@ -279,6 +311,8 @@ class ThemeSkins {
     accentSoft: Color(0xFFD9B98A),
     assetSlug: 'bamboo',
     hasAssets: true,
+    fontFamily: 'Yuanti SC',
+    fontFamilyFallback: ['Noto Sans CJK SC', 'PingFang SC', 'sans-serif'],
   );
 
   static const List<ThemeSkin> all = [

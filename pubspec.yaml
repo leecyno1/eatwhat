@@ -91,6 +91,9 @@ dependencies:
   freezed_annotation: ^2.4.4
   flame_forge2d: ^0.19.2+2
   vibration: ^3.1.4
+  # 口味选择音效：简洁的软 pop / 风铃 / 闷响。锁定 6.6.0 —— 6.7+ 需要
+  # Flutter ≥3.35，与当前 3.32 工具链不兼容。
+  audioplayers: 6.6.0
   speech_to_text: ^7.3.0
   sqflite_common_ffi_web: 1.0.1+1
   flutter_secure_storage: ^10.3.4
@@ -152,6 +155,7 @@ flutter:
     - assets/data/
     - assets/data/howtocook_complete_recipes.db
     - assets/themes/
+    - assets/sounds/
 
   fonts:
     - family: BrushLogo

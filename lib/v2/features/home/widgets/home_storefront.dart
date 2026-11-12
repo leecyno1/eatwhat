@@ -23,6 +23,7 @@ class HomeStorefront extends StatelessWidget {
     required this.onVoiceStart,
     required this.onVoiceEnd,
     required this.onSubmitted,
+    this.onMultiRequirement,
   });
 
   final Widget stage;
@@ -36,6 +37,9 @@ class HomeStorefront extends StatelessWidget {
   final VoidCallback onVoiceStart;
   final VoidCallback onVoiceEnd;
   final VoidCallback onSubmitted;
+
+  /// 多人忌口/想吃入口。为空时不渲染人物图标，保持旧布局向后兼容。
+  final VoidCallback? onMultiRequirement;
 
   /// Height of the flat sill below the window.
   static const double baseHeight = 72;
@@ -54,9 +58,7 @@ class HomeStorefront extends StatelessWidget {
     final accent = AppPalette.leaf;
     final frameAsset = skin.assetPath('frame');
     return Container(
-      padding: frameAsset == null
-          ? null
-          : const EdgeInsets.all(_frameInset),
+      padding: frameAsset == null ? null : const EdgeInsets.all(_frameInset),
       decoration: BoxDecoration(
         color: frameAsset == null ? null : skin.base,
         image: frameAsset == null
@@ -92,9 +94,8 @@ class HomeStorefront extends StatelessWidget {
                   isCream: isCream,
                   accent: accent,
                   surface: AppPalette.surface,
-                  surfaceDeep: isCream
-                      ? AppPalette.surfaceMuted
-                      : AppPalette.night,
+                  surfaceDeep:
+                      isCream ? AppPalette.surfaceMuted : AppPalette.night,
                 ),
               ),
             ),
@@ -112,6 +113,7 @@ class HomeStorefront extends StatelessWidget {
               onVoiceStart: onVoiceStart,
               onVoiceEnd: onVoiceEnd,
               onSubmitted: onSubmitted,
+              onMultiRequirement: onMultiRequirement,
             ),
           ),
           Positioned(
@@ -206,6 +208,7 @@ class _RequirementWell extends StatelessWidget {
     required this.onVoiceStart,
     required this.onVoiceEnd,
     required this.onSubmitted,
+    this.onMultiRequirement,
   });
 
   final TextEditingController controller;
@@ -215,14 +218,16 @@ class _RequirementWell extends StatelessWidget {
   final VoidCallback onVoiceStart;
   final VoidCallback onVoiceEnd;
   final VoidCallback onSubmitted;
+  final VoidCallback? onMultiRequirement;
 
   @override
   Widget build(BuildContext context) {
     final isCream = AppThemeController.isCream;
     final accent = AppPalette.leaf;
     final wellAsset = AppThemeController.skin.assetPath('well');
-    final wellBase =
-        isCream ? AppPalette.creamElevatedBase : AppPalette.nightBase;
+    // 槽底跟随当前皮肤的 elevated 面，和框体/纸台对齐；不再钉死在 legacy
+    // 米白/墨夜常量上（那会让深色皮肤塌到页面背景、浅色皮肤借用米白色）。
+    final wellBase = AppPalette.surfaceMuted;
     return ListenableBuilder(
       listenable: focusNode,
       builder: (context, _) {
@@ -293,6 +298,15 @@ class _RequirementWell extends StatelessWidget {
                   onSubmitted: (_) => onSubmitted(),
                 ),
               ),
+              if (onMultiRequirement != null) ...[
+                _ComposerAction(
+                  key: const ValueKey('home-multi-req-entry'),
+                  icon: Icons.people_alt_rounded,
+                  tooltip: '几个人一起吃',
+                  onTap: onMultiRequirement,
+                ),
+                const SizedBox(width: 2),
+              ],
               _ComposerAction(
                 key: const ValueKey('home-pantry-entry'),
                 icon: Icons.kitchen_rounded,

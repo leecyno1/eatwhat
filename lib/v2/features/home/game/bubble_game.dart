@@ -16,6 +16,7 @@ import 'bubble_body.dart';
 import 'bubble_data_manager.dart';
 import 'bubble_spawn_ledger.dart';
 import 'grab_controller.dart';
+import 'taste_sound_service.dart';
 import 'wall_body.dart';
 
 class BubbleGame extends Forge2DGame {
@@ -23,17 +24,22 @@ class BubbleGame extends Forge2DGame {
     String? initialCategory,
     Map<String, String> initialLikedTags = const {},
     Map<String, String> initialBlockedTags = const {},
+    TasteSoundService? sound,
     @visibleForTesting BubbleDataManager? dataManagerOverride,
     @visibleForTesting BubbleGeometryLoader? geometryLoader,
   })  : _category = initialCategory,
         _dataManagerOverride = dataManagerOverride,
         _geometryLoader = geometryLoader,
+        sound = sound ?? TasteSoundService.instance,
         super(gravity: Vector2(0, gravityY), zoom: 1.0) {
     _replaceSelections(
       likedTags: initialLikedTags,
       blockedTags: initialBlockedTags,
     );
   }
+
+  /// 选择音效服务。默认走全局单例，可注入假后端做单测。
+  final TasteSoundService sound;
 
   /// Depth layers of the pot. Entities on the same layer collide with each
   /// other; layers overlap visually (see [BubbleBody.layerIndex]).

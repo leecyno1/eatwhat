@@ -13,6 +13,7 @@ import 'bubble_data_manager.dart';
 import 'bubble_game.dart';
 import 'entity_geometry.dart';
 import 'grab_controller.dart';
+import 'grab_spring.dart';
 import 'taste_entity_visual_catalog.dart';
 
 typedef BubbleGeometryLoader = Future<EntityGeometry?> Function(
@@ -97,6 +98,16 @@ class BubbleBody extends BodyComponent<BubbleGame> with TapCallbacks {
   // Soft squash-and-stretch response when tapped.
   double _jellyScale = 1.0;
   double _jellyVelocity = 0.0;
+
+  // Critically-damped follow springs for the grab: the entity trails the
+  // finger with a weighty, frame-rate-independent lag instead of snapping.
+  final GrabSpring _grabX = GrabSpring(smoothTime: 0.15);
+  final GrabSpring _grabY = GrabSpring(smoothTime: 0.15);
+
+  // Smooth pick-up / set-down lift (replaces the old hard 1.10 scale) and a
+  // subtle lean into the direction of travel so the drag reads as motion.
+  double _grabLift = 1.0;
+  double _grabLean = 0.0;
 
   // Idle breathing: sleeping entities occasionally wobble a touch so the
   // pile reads as alive rather than a frozen screenshot.
@@ -246,6 +257,15 @@ class BubbleBody extends BodyComponent<BubbleGame> with TapCallbacks {
     _jellyVelocity += force * dt;
     _jellyScale += _jellyVelocity * dt;
 
+    // Smooth pick-up / set-down lift and a subtle lean into the direction of
+    // travel. Exponential approaches keep the feel frame-rate independent.
+    final liftTarget = isGrabbed ? 1.12 : 1.0;
+    _grabLift += (liftTarget - _grabLift) * (1 - exp(-dt * 14));
+    final leanTarget = isGrabbed
+        ? (_grabX.velocity * 0.018).clamp(-0.16, 0.16).toDouble()
+        : 0.0;
+    _grabLean += (leanTarget - _grabLean) * (1 - exp(-dt * 10));
+
     // Idle breathing: every few seconds a sleeping entity wobbles a touch
     // so a settled pile still feels alive. Purely visual — the physics body
     // stays asleep.
@@ -308,17 +328,33 @@ class BubbleBody extends BodyComponent<BubbleGame> with TapCallbacks {
       ..setType(BodyType.kinematic)
       ..linearVelocity = Vector2.zero()
       ..angularVelocity = 0;
+    _grabX.reset();
+    _grabY.reset();
     _jellyVelocity = 4.5;
     HapticFeedback.selectionClick();
+    // 抓起一声极轻的 tick，确认手感但不吵。
+    unawaited(game.sound.grab());
   }
 
-  /// Moves the grabbed entity toward the finger with a little lag, slowly
-  /// righting its rotation, and previews which release zone it hovers in.
+  /// Moves the grabbed entity toward the finger through a critically-damped
+  /// spring (frame-rate independent), slowly righting its rotation, and
+  /// previews which release zone it hovers in. [dt] is the frame delta; a
+  /// non-positive value only refreshes the zone hint without moving.
   void updateGrab(
-      Vector2 fingerWorld, double fingerScreenY, double stageHeight) {
+    Vector2 fingerWorld,
+    double fingerScreenY,
+    double stageHeight, {
+    double dt = 0,
+  }) {
     if (!isGrabbed) return;
-    final target = body.position + (fingerWorld - body.position) * 0.35;
-    body.setTransform(target, body.angle * 0.90);
+    if (dt > 0) {
+      final x = _grabX.update(body.position.x, fingerWorld.x, dt);
+      final y = _grabY.update(body.position.y, fingerWorld.y, dt);
+      // Right the rotation with an exponential decay so the settle feel is
+      // identical at any frame rate (≈0.90/frame at 60fps, as before).
+      final angle = body.angle * exp(-dt * 6.0);
+      body.setTransform(Vector2(x, y), angle);
+    }
     grabZoneHint = resolveGrabOutcome(
       releaseY: fingerScreenY,
       stageHeight: stageHeight,
@@ -331,6 +367,8 @@ class BubbleBody extends BodyComponent<BubbleGame> with TapCallbacks {
     if (!isGrabbed) return;
     isGrabbed = false;
     grabZoneHint = GrabReleaseOutcome.drop;
+    _grabX.reset();
+    _grabY.reset();
     if (body.bodyType != BodyType.dynamic) {
       body.setType(BodyType.dynamic);
     }
@@ -357,6 +395,8 @@ class BubbleBody extends BodyComponent<BubbleGame> with TapCallbacks {
         label: isGolden ? '✨ 稀有偏好 · $text' : text,
         positive: true,
       );
+    // 配套音效：普通收集一声木琴 pop，稀有收集换成风铃。简洁克制。
+    unawaited(isGolden ? game.sound.golden() : game.sound.select());
     _collectToTray();
 
     if (withFeedback) {
@@ -390,6 +430,8 @@ class BubbleBody extends BodyComponent<BubbleGame> with TapCallbacks {
     game
       ..spawnSelectionBurst(this, positive: false)
       ..rejectBubble(this);
+    // 拉黑一声低闷响，和收集的清脆 pop 形成对比。
+    unawaited(game.sound.reject());
   }
 
   /// Shake-to-stir: fling the entity upward with a random spin so shaking
@@ -477,16 +519,19 @@ class BubbleBody extends BodyComponent<BubbleGame> with TapCallbacks {
             ..style = PaintingStyle.stroke
             ..strokeWidth = 0.06
             ..color = hintColor,
-        )
-        ..scale(1.10, 1.10);
+        );
     }
 
+    // Lean into the direction of travel, then apply the smooth pick-up lift
+    // together with the jelly squash. Both decay back to rest on release.
+    canvas.rotate(_grabLean);
     if (_isCollecting) {
       final t = (_collectionElapsed / 0.36).clamp(0.0, 1.0);
       final scale = 1 - t * 0.34;
       canvas.scale(scale, scale);
     } else {
-      canvas.scale(_jellyScale, _jellyScale);
+      final s = _jellyScale * _grabLift;
+      canvas.scale(s, s);
     }
 
     final opacity = _layerAlpha * (isRejected ? 0.42 : 1.0);
