@@ -244,18 +244,22 @@ class V2ExecutionService {
           provider.capabilities.supportsMerchantSearch;
     }).toList();
 
-    final location = await _locationResolver();
-
+    // 没有实时店铺检索能力时，直接给出搜索兜底入口，不阻塞在定位授权上
+    // （镜像 matchDelivery 的空能力短路）。兜底地图链接用默认坐标即可，
+    // 打开地图 App 后仍会以设备真实位置重新定位。
     if (availableProviders.isEmpty) {
       return DineInExecutionSnapshot(
         status: ExecutionAvailabilityStatus.partial,
         providerStates: providerStates,
         matches: _fallbackLinkService.buildDineInFallbacks(
           intent: intent,
-          location: location,
+          location: V2LocationService.fallbackLocation,
         ),
+        message: '未接入实时店铺检索，先打开搜索入口附近同款。',
       );
     }
+
+    final location = await _locationResolver();
 
     final matches = <DineInMatchResult>[];
     for (final provider in availableProviders) {
@@ -283,6 +287,7 @@ class V2ExecutionService {
               location: location,
             )
           : matches,
+      message: matches.isEmpty ? '未接入实时店铺检索，先打开搜索入口附近同款。' : null,
     );
   }
 }

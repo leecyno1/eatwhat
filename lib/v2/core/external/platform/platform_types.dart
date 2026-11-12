@@ -218,6 +218,20 @@ class DeliveryMatchResult {
   final ExecutionLinkTarget linkTarget;
 }
 
+class DineInDish {
+  const DineInDish({
+    required this.name,
+    this.price,
+    this.imageUrl,
+    this.dishId,
+  });
+
+  final String name;
+  final Money? price;
+  final String? imageUrl;
+  final String? dishId;
+}
+
 class DineInMatchResult {
   const DineInMatchResult({
     required this.platform,
@@ -233,6 +247,11 @@ class DineInMatchResult {
     this.supportsReservation = false,
     this.supportsNavigation = false,
     this.note,
+    this.dishes = const [],
+    this.source = 'provider',
+    this.linkTarget = ExecutionLinkTarget.web,
+    this.fallbackUrl,
+    this.capabilityReason,
   });
 
   final String platform;
@@ -248,6 +267,11 @@ class DineInMatchResult {
   final bool supportsReservation;
   final bool supportsNavigation;
   final String? note;
+  final List<DineInDish> dishes;
+  final String source;
+  final ExecutionLinkTarget linkTarget;
+  final String? fallbackUrl;
+  final String? capabilityReason;
 }
 
 class DeliveryExecutionSnapshot {
@@ -269,9 +293,11 @@ class DineInExecutionSnapshot {
     required this.status,
     required this.providerStates,
     required this.matches,
+    this.message,
   });
 
   final ExecutionAvailabilityStatus status;
   final List<ProviderAvailability> providerStates;
   final List<DineInMatchResult> matches;
+  final String? message;
 }

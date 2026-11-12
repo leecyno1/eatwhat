@@ -73,8 +73,9 @@ class V2ExecutionFallbackLinkService {
         merchantName: '大众点评搜索',
         matchedDishName: keyword,
         url: 'https://m.dianping.com/search?keyword=$encoded',
-        supportsMerchantDetail: true,
         note: '未接入实时店铺检索时，先打开点评搜索附近同款。',
+        source: 'deep_link_fallback',
+        capabilityReason: 'H5 搜索兜底',
       ),
       DineInMatchResult(
         platform: 'apple_maps',
@@ -92,6 +93,7 @@ class V2ExecutionFallbackLinkService {
         ).toString(),
         supportsNavigation: true,
         note: '用当前位置在地图里搜索附近能吃到这道菜的店。',
+        source: 'deep_link_fallback',
       ),
     ];
   }

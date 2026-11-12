@@ -542,7 +542,7 @@ void main() {
 
       expect(find.byType(DineInExecutionPage), findsOneWidget);
       expect(find.text('炉边小馆'), findsOneWidget);
-      expect(find.text('打开大众点评'), findsOneWidget);
+      expect(find.text('查看大众点评'), findsOneWidget);
     });
   });
 }
