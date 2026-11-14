@@ -1,0 +1,14 @@
+[Unit]
+Description=EatWhat Admin Server (运营后台)
+After=network.target
+
+[Service]
+Type=simple
+EnvironmentFile=/etc/eatwhat/admin.env
+WorkingDirectory=/opt/eatwhat
+ExecStart=/usr/bin/dart run scripts/admin_server.dart 8792
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
