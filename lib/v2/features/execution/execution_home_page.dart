@@ -9,6 +9,7 @@ import 'package:eatwhat_app/v2/core/services/v2_preference_feedback_service.dart
 import 'package:eatwhat_app/v2/core/services/v2_recommendation_telemetry_service.dart';
 import 'package:eatwhat_app/v2/core/theme/app_colors.dart';
 import 'package:eatwhat_app/v2/core/theme/app_tokens.dart';
+import 'package:eatwhat_app/v2/core/theme/theme_aware_state.dart';
 import 'package:eatwhat_app/v2/features/auth/auth_sheet.dart';
 import 'package:eatwhat_app/v2/features/details/howtocook_library_page.dart';
 import 'package:eatwhat_app/v2/features/details/recipe_detail_page.dart';
@@ -35,7 +36,8 @@ class ExecutionHomePage extends StatefulWidget {
   State<ExecutionHomePage> createState() => _ExecutionHomePageState();
 }
 
-class _ExecutionHomePageState extends State<ExecutionHomePage> {
+class _ExecutionHomePageState extends State<ExecutionHomePage>
+    with ThemeAwareStateMixin<ExecutionHomePage> {
   static final V2PreferenceFeedbackService _feedback =
       V2PreferenceFeedbackService.instance;
   static final V2RecommendationTelemetryService _recommendationTelemetry =
@@ -368,7 +370,8 @@ class DeliveryExecutionPage extends StatefulWidget {
   State<DeliveryExecutionPage> createState() => _DeliveryExecutionPageState();
 }
 
-class _DeliveryExecutionPageState extends State<DeliveryExecutionPage> {
+class _DeliveryExecutionPageState extends State<DeliveryExecutionPage>
+    with ThemeAwareStateMixin<DeliveryExecutionPage> {
   final V2ExecutionService _service = V2ExecutionService.instance;
   late Future<DeliveryExecutionSnapshot> _future;
   DateTime? _lastRequestedAt;
@@ -545,7 +548,8 @@ class DineInExecutionPage extends StatefulWidget {
   State<DineInExecutionPage> createState() => _DineInExecutionPageState();
 }
 
-class _DineInExecutionPageState extends State<DineInExecutionPage> {
+class _DineInExecutionPageState extends State<DineInExecutionPage>
+    with ThemeAwareStateMixin<DineInExecutionPage> {
   final V2ExecutionService _service = V2ExecutionService.instance;
   late Future<DineInExecutionSnapshot> _future;
 
@@ -618,7 +622,8 @@ class _DineInExecutionPageState extends State<DineInExecutionPage> {
                           : _dineInActionLabel(match),
                       onTap: match.url.trim().isEmpty
                           ? null
-                          : () => _openExternalLink(match.url),
+                          : () => _openDineInMatch(match),
+                      child: _buildDineInDishes(match),
                     );
                   },
                   separatorBuilder: (_, __) => const SizedBox(height: 12),
@@ -640,18 +645,73 @@ class _DineInExecutionPageState extends State<DineInExecutionPage> {
     );
   }
 
-  Future<void> _openExternalLink(String rawUrl) async {
-    final uri = Uri.tryParse(rawUrl);
-    if (uri == null) return;
-    await launchUrl(uri, mode: LaunchMode.externalApplication);
+  Future<void> _openDineInMatch(DineInMatchResult match) async {
+    final urls = [match.url, if (match.fallbackUrl != null) match.fallbackUrl!];
+    for (final rawUrl in urls) {
+      final uri = Uri.tryParse(rawUrl);
+      if (uri == null) continue;
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('${match.providerDisplayName}暂时无法打开')),
+    );
   }
 
   String _dineInActionLabel(DineInMatchResult match) {
+    if (match.source == 'deep_link_fallback' || match.source == 'deeplink') {
+      return match.platform == 'apple_maps' ? '在地图中搜索' : '打开点评搜索';
+    }
     final provider = _providerActionName(
       platform: match.platform,
       displayName: match.providerDisplayName,
     );
-    return '打开$provider';
+    return '查看$provider';
+  }
+
+  Widget? _buildDineInDishes(DineInMatchResult match) {
+    if (match.dishes.isEmpty) return null;
+    return Wrap(
+      spacing: AppSpacing.xs,
+      runSpacing: AppSpacing.xs,
+      children: [
+        for (final dish in match.dishes)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.sm,
+              vertical: AppSpacing.xs,
+            ),
+            decoration: BoxDecoration(
+              color: AppPalette.grape.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  dish.name,
+                  style: AppType.body.copyWith(
+                    fontSize: 12,
+                    color: AppPalette.grape,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (dish.price != null) ...[
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    '¥${dish.price!.amount.toStringAsFixed(0)}',
+                    style: AppType.body.copyWith(
+                      fontSize: 12,
+                      color: AppPalette.grape.withValues(alpha: 0.8),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+      ],
+    );
   }
 }
 

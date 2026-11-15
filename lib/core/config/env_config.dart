@@ -85,6 +85,7 @@ class EnvConfig {
     'ENABLE_AI_RECOMMENDATIONS':
         String.fromEnvironment('ENABLE_AI_RECOMMENDATIONS'),
     'V2_DEBUG_BOOTSTRAP': String.fromEnvironment('V2_DEBUG_BOOTSTRAP'),
+    'V2_DEBUG_AUTO_LOGIN': String.fromEnvironment('V2_DEBUG_AUTO_LOGIN'),
     'AI_CACHE_DURATION': String.fromEnvironment('AI_CACHE_DURATION'),
     'MAX_RECOMMENDATION_CACHE':
         String.fromEnvironment('MAX_RECOMMENDATION_CACHE'),
@@ -367,6 +368,12 @@ class EnvConfig {
 
   static String get v2DebugBootstrap =>
       _readEnv('V2_DEBUG_BOOTSTRAP', fallback: 'home').trim().toLowerCase();
+
+  /// 调试构建是否默认登录共用测试账号（默认开启，仅 debug 生效）。
+  /// 设为 `false` 可关闭，回到手动登录；release 构建始终忽略此开关。
+  static bool get v2DebugAutoLogin =>
+      _readEnv('V2_DEBUG_AUTO_LOGIN', fallback: 'true').trim().toLowerCase() !=
+      'false';
 
   // 缓存配置
   static int get aiCacheDuration =>

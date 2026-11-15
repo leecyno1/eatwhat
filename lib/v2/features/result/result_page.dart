@@ -18,12 +18,13 @@ import 'package:eatwhat_app/v2/core/services/prebuilt_dish_image_catalog_service
 import 'package:eatwhat_app/v2/core/services/v2_favorites_service.dart';
 import 'package:eatwhat_app/v2/core/services/v2_howtocook_recipe_service.dart';
 import 'package:eatwhat_app/v2/core/services/v2_phase2_recommendation_service.dart';
-import 'package:eatwhat_app/v2/core/services/v2_platform_jump_service.dart';
 import 'package:eatwhat_app/v2/core/services/v2_preference_feedback_service.dart';
 import 'package:eatwhat_app/v2/core/services/v2_recommendation_telemetry_service.dart';
 import 'package:eatwhat_app/v2/core/theme/app_tokens.dart';
+import 'package:eatwhat_app/v2/core/theme/theme_aware_state.dart';
 import 'package:eatwhat_app/v2/features/auth/auth_sheet.dart';
 import 'package:eatwhat_app/v2/features/details/recipe_detail_page.dart';
+import 'package:eatwhat_app/v2/features/execution/execution_home_page.dart';
 import 'package:eatwhat_app/v2/features/execution/meituan_menu_builder_page.dart';
 import 'package:eatwhat_app/v2/features/result/controllers/result_choice_controller.dart';
 import 'package:eatwhat_app/v2/features/result/controllers/result_choice_state_coordinator.dart';
@@ -80,7 +81,6 @@ class ResultPage extends StatefulWidget {
     this.dishIntroLoader,
     this.generationService,
     this.howToCookRecipeService,
-    this.platformJumpService,
     this.meituanOrderClient,
     this.meituanLocationResolver,
   });
@@ -111,7 +111,6 @@ class ResultPage extends StatefulWidget {
   final DishIntroLoader? dishIntroLoader;
   final GenerationService? generationService;
   final V2HowToCookRecipeService? howToCookRecipeService;
-  final V2PlatformJumpService? platformJumpService;
   final MeituanDeliveryOrderClient? meituanOrderClient;
   final Future<GeoPoint> Function()? meituanLocationResolver;
 
@@ -120,7 +119,7 @@ class ResultPage extends StatefulWidget {
 }
 
 class _ResultPageState extends State<ResultPage>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, ThemeAwareStateMixin<ResultPage> {
   late final ResultChoiceController _choiceController;
 
   /// One-shot entrance choreography: the full-bleed photography settles
@@ -139,7 +138,6 @@ class _ResultPageState extends State<ResultPage>
       ResultImageStateController();
   late final PrebuiltDishImageCatalogService _imageCatalog;
   late final V2HowToCookRecipeService _howToCookRecipeService;
-  late final V2PlatformJumpService _platformJumpService;
   late final V2RecommendationTelemetryService _recommendationTelemetry;
   late final RecommendationTelemetryContext _recommendationContext;
   final V2FavoritesService _favorites = V2FavoritesService.instance;
@@ -177,12 +175,6 @@ class _ResultPageState extends State<ResultPage>
     };
   }
 
-  String get _executionKeyword {
-    final recipe = _choiceController.currentChoice;
-    if (recipe == null) return '';
-    return recipe.name;
-  }
-
   @override
   void initState() {
     super.initState();
@@ -195,8 +187,6 @@ class _ResultPageState extends State<ResultPage>
         widget.imageCatalogService ?? PrebuiltDishImageCatalogService.instance;
     _howToCookRecipeService =
         widget.howToCookRecipeService ?? V2HowToCookRecipeService.instance;
-    _platformJumpService =
-        widget.platformJumpService ?? const V2PlatformJumpService();
     _choiceController = ResultChoiceController(widget.recommendations);
     _reasonsByRecipeId = Map<String, String>.from(widget.aiReasonsByRecipeId);
     _recommendationTelemetry = widget.recommendationTelemetryService ??
@@ -756,13 +746,28 @@ class _ResultPageState extends State<ResultPage>
         );
         return;
       case ExecutionPath.dineIn:
-        final opened =
-            await _platformJumpService.openDianpingDineIn(_executionKeyword);
-        if (!opened && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('暂时无法打开附近餐馆')),
-          );
-        }
+        await Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => DineInExecutionPage(
+              intent: ExecutionIntent(
+                recipe: recipe,
+                pairings: _pairings
+                    .map(
+                      (pairing) => PairingSelection(
+                        category: pairing.category,
+                        title: pairing.title,
+                        subtitle: pairing.subtitle,
+                      ),
+                    )
+                    .toList(),
+                sourceTags: _displayTags,
+                preferredPath: ExecutionPath.dineIn,
+                recommendationContext: _recommendationContext,
+                recommendationPosition: _positionFor(recipe),
+              ),
+            ),
+          ),
+        );
         return;
       case ExecutionPath.any:
         _confirm();

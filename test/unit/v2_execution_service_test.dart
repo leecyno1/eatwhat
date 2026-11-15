@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:eatwhat_app/v2/core/data/models/recipe_model.dart';
 import 'package:eatwhat_app/v2/core/external/platform/platform_exceptions.dart';
 import 'package:eatwhat_app/v2/core/external/platform/platform_provider.dart';
 import 'package:eatwhat_app/v2/core/external/platform/platform_types.dart';
+import 'package:eatwhat_app/v2/core/external/platform/providers/dianping_provider.dart';
 import 'package:eatwhat_app/v2/core/services/v2_execution_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -60,6 +63,46 @@ void main() {
       containsAll(<String>['dianping', 'apple_maps']),
     );
     expect(Uri.decodeFull(result.matches.first.url), contains('番茄肥牛锅'));
+    expect(result.matches.first.source, 'deep_link_fallback');
+    final dianping =
+        result.matches.firstWhere((match) => match.platform == 'dianping');
+    expect(dianping.supportsMerchantDetail, isFalse);
+    expect(dianping.linkTarget, ExecutionLinkTarget.web);
+    expect(result.message, contains('搜索入口'));
+  });
+
+  test('堂食无检索能力时不阻塞定位即可返回兜底入口', () async {
+    // 回归：matchDineIn 曾在空能力分支前先 await 定位，模拟器定位授权
+    // 挂起会让页面永远卡在"正在读取附近服务"。注入永不完成的定位 resolver，
+    // 兜底入口仍须及时返回（镜像 matchDelivery 的空能力短路）。
+    final service = V2ExecutionService(
+      providers: [DianpingProvider()],
+      providerHealthResolver: () async => null,
+      locationResolver: () => Completer<GeoPoint>().future,
+    );
+
+    final result = await service
+        .matchDineIn(intent: _intent())
+        .timeout(const Duration(seconds: 2));
+
+    expect(result.status, ExecutionAvailabilityStatus.partial);
+    expect(
+      result.matches.map((match) => match.platform),
+      containsAll(<String>['dianping', 'apple_maps']),
+    );
+    expect(result.matches.first.source, 'deep_link_fallback');
+    expect(result.message, contains('搜索入口'));
+  });
+
+  test('大众点评 Phase 1 仅支持导航跳转，不虚标检索能力', () {
+    final capabilities = DianpingProvider().capabilities;
+
+    expect(capabilities.supportsNavigation, isTrue);
+    expect(capabilities.supportsDishSearch, isFalse);
+    expect(capabilities.supportsMerchantSearch, isFalse);
+    expect(capabilities.supportsPrefillCart, isFalse);
+    expect(capabilities.supportsMerchantDetail, isFalse);
+    expect(capabilities.supportsReservation, isFalse);
   });
 
   test('执行服务在代理返回真实外卖候选时返回 available', () async {

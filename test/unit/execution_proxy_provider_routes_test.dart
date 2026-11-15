@@ -64,6 +64,27 @@ void main() {
     expect(client.lastPath, '/v2/execution/dianping/dine-in-match');
     expect(matches.single.platform, 'dianping');
   });
+
+  test('大众点评到店解析菜品列表与跳转来源', () async {
+    final client = _RichDineInProxyClient();
+    final provider = DianpingProvider(client: client);
+
+    final matches = await provider.searchMerchantCandidates(
+      intent: _intent,
+      location: _location,
+    );
+
+    final match = matches.single;
+    expect(match.url, 'dianping://shop?id=1');
+    expect(match.source, 'dianping_open_api');
+    expect(match.linkTarget, ExecutionLinkTarget.app);
+    expect(match.fallbackUrl, 'https://m.dianping.com/shop/1');
+    expect(match.capabilityReason, '到店餐饮 API');
+    expect(match.dishes.single.name, '麻婆豆腐');
+    expect(match.dishes.single.price?.amount, 28);
+    expect(match.dishes.single.imageUrl, 'https://x/d.jpg');
+    expect(match.dishes.single.dishId, 'd1');
+  });
 }
 
 const _location = GeoPoint(latitude: 39.9042, longitude: 116.4074);
@@ -114,6 +135,40 @@ class _RecordingExecutionProxyClient extends ExecutionProxyClient {
           'merchantName': '锅气食堂',
           'dishName': '麻婆豆腐',
           'webUrl': 'https://example.com/order',
+        },
+      ],
+    };
+  }
+}
+
+class _RichDineInProxyClient extends ExecutionProxyClient {
+  _RichDineInProxyClient() : super(baseUrl: 'http://127.0.0.1:8787');
+
+  @override
+  Future<Map<String, dynamic>> postJson(
+    String path, {
+    Map<String, dynamic> body = const {},
+  }) async {
+    return {
+      'status': 'available',
+      'matches': [
+        {
+          'merchantId': 'shop_1',
+          'merchantName': '锅气食堂',
+          'matchedDishName': '麻婆豆腐',
+          'jumpUrl': 'dianping://shop?id=1',
+          'webUrl': 'https://m.dianping.com/shop/1',
+          'source': 'dianping_open_api',
+          'linkTarget': 'app',
+          'capabilityReason': '到店餐饮 API',
+          'dishes': [
+            {
+              'name': '麻婆豆腐',
+              'price': 28,
+              'imageUrl': 'https://x/d.jpg',
+              'dishId': 'd1',
+            },
+          ],
         },
       ],
     };

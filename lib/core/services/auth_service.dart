@@ -217,6 +217,33 @@ class AuthService {
         rememberMe: rememberMe,
       );
     }
+    return _loginLocal(
+      usernameOrEmail: usernameOrEmail,
+      password: password,
+      rememberMe: rememberMe,
+    );
+  }
+
+  /// 调试期默认登录共用测试账号（仅 debug 构建生效，release 直接 no-op）。
+  ///
+  /// 强制走本地种子账号登录，绕过远端认证服务与网络，保证模拟器验收时
+  /// 一启动就是已登录的会员态。绝不打印任何凭据。
+  static Future<bool> autoLoginSeedForDebug() async {
+    if (!kDebugMode) return false;
+    if (isLoggedIn) return true;
+    await _ensureSeedAccount();
+    final result = await _loginLocal(
+      usernameOrEmail: seedUsername,
+      password: seedPassword,
+    );
+    return result.success;
+  }
+
+  static Future<AuthResult> _loginLocal({
+    required String usernameOrEmail,
+    required String password,
+    bool rememberMe = false,
+  }) async {
     try {
       // 验证输入
       if (usernameOrEmail.trim().isEmpty || password.isEmpty) {

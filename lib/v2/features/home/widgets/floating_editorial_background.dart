@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:eatwhat_app/v2/core/theme/app_theme_controller.dart';
-import 'package:eatwhat_app/v2/core/theme/app_tokens.dart';
 import 'package:flutter/material.dart';
 
 class FloatingEditorialBackground extends StatefulWidget {
@@ -46,40 +45,29 @@ class _FloatingEditorialBackgroundState
       animation: _controller,
       builder: (context, child) {
         final phase = _controller.value * math.pi * 2;
-        // Palette dispatch: cream keeps the misty garden-paper look; the
-        // dark stage swaps in a night field with candle-gold orbs.
-        final isCream = AppThemeController.isCream;
-        final baseColors = isCream
-            ? const [
-                Color(0xFFF9FCF7),
-                Color(0xFFEAF5E7),
-                Color(0xFFDCEFD9),
-                Color(0xFFF8FBF5),
-              ]
-            : const [
-                Color(0xFF101013),
-                Color(0xFF17171B),
-                Color(0xFF0E0D11),
-                Color(0xFF131218),
-              ];
-        final orbOneColors = isCream
-            ? const [Color(0x665FB96C), Color(0x337FCB78)]
-            : [
-                GoldPalette.gold.withValues(alpha: 0.10),
-                GoldPalette.gold.withValues(alpha: 0.03),
-              ];
-        final orbTwoColors = isCream
-            ? const [Color(0x55D9EFAE), Color(0x334F9D69)]
-            : [
-                GoldPalette.goldSoft.withValues(alpha: 0.08),
-                GoldPalette.goldSoft.withValues(alpha: 0.02),
-              ];
-        final cardOneColor = isCream
-            ? const Color(0x55FFFFFF)
-            : Colors.white.withValues(alpha: 0.05);
-        final cardTwoColor = isCream
-            ? const Color(0x28498F5B)
-            : GoldPalette.gold.withValues(alpha: 0.07);
+        // Per-skin palette: every surface derives from the active ThemeSkin
+        // so the background matches the current aesthetic instead of the
+        // legacy hardcoded garden-green / candle-gold binary. Light skins
+        // get a brighter ambient wash; dark skins keep the orbs subtle.
+        final skin = AppThemeController.skin;
+        final isLight = skin.isLight;
+        final baseColors = [
+          skin.base,
+          skin.panel,
+          skin.elevated,
+          skin.base,
+        ];
+        final orbOneColors = [
+          skin.accent.withValues(alpha: isLight ? 0.18 : 0.12),
+          skin.accent.withValues(alpha: isLight ? 0.06 : 0.04),
+        ];
+        final orbTwoColors = [
+          skin.accentSoft.withValues(alpha: isLight ? 0.16 : 0.10),
+          skin.accentSoft.withValues(alpha: isLight ? 0.05 : 0.03),
+        ];
+        final cardOneColor = skin.panel.withValues(alpha: isLight ? 0.5 : 0.06);
+        final cardTwoColor =
+            skin.accent.withValues(alpha: isLight ? 0.10 : 0.08);
         return Stack(
           key: const ValueKey('warm-palette-motion-background'),
           fit: StackFit.expand,

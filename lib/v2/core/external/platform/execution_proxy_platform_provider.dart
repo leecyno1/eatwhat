@@ -178,6 +178,40 @@ class ExecutionProxyPlatformProvider implements PlatformProvider {
       json,
       const ['pricePerPerson', 'avgPrice'],
     );
+    final appUrl = _firstString(json, const ['appUrl', 'app_url']);
+    final webUrl = _firstString(
+      json,
+      const ['webUrl', 'web_url', 'fallbackUrl', 'fallback_url'],
+    );
+    final primaryUrl = _firstString(json, const ['jumpUrl', 'jump_url', 'url']);
+    final url = appUrl.isNotEmpty
+        ? appUrl
+        : primaryUrl.isNotEmpty
+            ? primaryUrl
+            : webUrl;
+    final rawTarget = _firstString(
+      json,
+      const ['linkTarget', 'link_target'],
+    ).toLowerCase();
+    final linkTarget = appUrl.isNotEmpty || rawTarget == 'app'
+        ? ExecutionLinkTarget.app
+        : rawTarget == 'none'
+            ? ExecutionLinkTarget.none
+            : ExecutionLinkTarget.web;
+    final dishes = (json['dishes'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map((dish) {
+      final dishPrice = _number(dish, const ['price', 'amount']);
+      return DineInDish(
+        name: _firstString(dish, const ['name', 'dishName']),
+        price: dishPrice == null ? null : Money(amount: dishPrice),
+        imageUrl: _nullableString(
+          dish,
+          const ['imageUrl', 'image_url', 'image'],
+        ),
+        dishId: _nullableString(dish, const ['dishId', 'dish_id', 'id']),
+      );
+    }).toList();
     return DineInMatchResult(
       platform: platform,
       providerDisplayName:
@@ -196,7 +230,8 @@ class ExecutionProxyPlatformProvider implements PlatformProvider {
               : _firstString(json, const ['merchantName', 'shopName']),
       matchedDishName:
           _firstString(json, const ['matchedDishName', 'dishName']),
-      url: _firstString(json, const ['jumpUrl', 'url', 'webUrl']),
+      url: url,
+      fallbackUrl: webUrl.isNotEmpty && webUrl != url ? webUrl : null,
       rating: _number(json, const ['rating']),
       pricePerPerson: priceAmount == null ? null : Money(amount: priceAmount),
       distanceMeters: _number(json, const ['distanceMeters', 'distance']),
@@ -204,6 +239,15 @@ class ExecutionProxyPlatformProvider implements PlatformProvider {
       supportsReservation: json['supportsReservation'] == true,
       supportsNavigation: json['supportsNavigation'] == true,
       note: _nullableString(json, const ['note', 'address']),
+      dishes: dishes,
+      source: _firstString(json, const ['source']).trim().isEmpty
+          ? 'proxy'
+          : _firstString(json, const ['source']),
+      linkTarget: linkTarget,
+      capabilityReason: _nullableString(
+        json,
+        const ['capabilityReason', 'capability_reason'],
+      ),
     );
   }
 

@@ -372,6 +372,7 @@ class ExecutionResultCard extends StatelessWidget {
     this.note,
     this.actionLabel,
     this.onTap,
+    this.child,
   });
 
   final String title;
@@ -381,6 +382,7 @@ class ExecutionResultCard extends StatelessWidget {
   final String? note;
   final String? actionLabel;
   final VoidCallback? onTap;
+  final Widget? child;
 
   @override
   Widget build(BuildContext context) {
@@ -427,6 +429,10 @@ class ExecutionResultCard extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
+          ],
+          if (child != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            child!,
           ],
           if (actionLabel != null) ...[
             const SizedBox(height: AppSpacing.sm),

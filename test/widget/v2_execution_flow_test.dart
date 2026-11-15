@@ -7,6 +7,7 @@ import 'package:eatwhat_app/v2/features/details/recipe_detail_page.dart';
 import 'package:eatwhat_app/v2/features/execution/execution_home_page.dart';
 import 'package:eatwhat_app/v2/features/execution/widgets/execution_widgets.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -327,7 +328,7 @@ void main() {
     expect(find.text('¥86/人'), findsOneWidget);
     expect(find.text('支持导航'), findsOneWidget);
     expect(find.text('支持预约'), findsOneWidget);
-    expect(find.text('打开大众点评'), findsOneWidget);
+    expect(find.text('查看大众点评'), findsOneWidget);
   });
 
   testWidgets('外卖候选在不支持预填购物车时仍展示平台跳转入口', (tester) async {
@@ -444,7 +445,7 @@ void main() {
 
     expect(find.text('已记住这次开吃选择'), findsOneWidget);
     expect(
-      await V2PreferenceFeedbackService.instance.getRecentRecipeIds(),
+      await V2PreferenceFeedbackService.instance.getCompletedRecipeIds(),
       contains('r-done'),
     );
     expect(
@@ -503,5 +504,248 @@ void main() {
     expect(executionPathForPlatform('dianping'), ExecutionPath.dineIn);
     expect(executionPathForPlatform('apple_maps'), ExecutionPath.dineIn);
     expect(executionPathForPlatform('unknown'), ExecutionPath.any);
+  });
+
+  testWidgets('去堂食兜底卡按来源诚实标注动作标签', (tester) async {
+    const intent = ExecutionIntent(
+      recipe: RecipeModel(
+        id: 'r1',
+        name: '番茄肥牛锅',
+        description: '热一点，有锅气，适合夜里吃。',
+      ),
+      pairings: [],
+      sourceTags: ['辣', '火锅'],
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DineInExecutionPage(
+          intent: intent,
+          snapshot: DineInExecutionSnapshot(
+            status: ExecutionAvailabilityStatus.partial,
+            providerStates: [
+              ProviderAvailability(
+                platform: 'dianping',
+                displayName: '大众点评',
+                capabilities: ProviderCapabilityMatrix(
+                  supportsNavigation: true,
+                ),
+              ),
+            ],
+            matches: [
+              DineInMatchResult(
+                platform: 'dianping',
+                providerDisplayName: '大众点评',
+                merchantId: 'fallback_dianping',
+                merchantName: '大众点评搜索',
+                matchedDishName: '番茄肥牛锅',
+                url: 'https://m.dianping.com/search?keyword=x',
+                source: 'deep_link_fallback',
+              ),
+              DineInMatchResult(
+                platform: 'apple_maps',
+                providerDisplayName: 'Apple 地图',
+                merchantId: 'fallback_apple_maps',
+                merchantName: '地图附近搜索',
+                matchedDishName: '番茄肥牛锅',
+                url: 'https://maps.apple.com/?q=x',
+                source: 'deep_link_fallback',
+                supportsNavigation: true,
+              ),
+            ],
+            message: '未接入实时店铺检索，先打开搜索入口附近同款。',
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('打开点评搜索'), findsOneWidget);
+    expect(find.text('在地图中搜索'), findsOneWidget);
+  });
+
+  testWidgets('去堂食卡片渲染菜品列表', (tester) async {
+    const intent = ExecutionIntent(
+      recipe: RecipeModel(
+        id: 'r1',
+        name: '番茄肥牛锅',
+        description: '热一点，有锅气，适合夜里吃。',
+      ),
+      pairings: [],
+      sourceTags: ['辣'],
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DineInExecutionPage(
+          intent: intent,
+          snapshot: DineInExecutionSnapshot(
+            status: ExecutionAvailabilityStatus.available,
+            providerStates: [
+              ProviderAvailability(
+                platform: 'dianping',
+                displayName: '大众点评',
+                capabilities: ProviderCapabilityMatrix(
+                  supportsMerchantSearch: true,
+                ),
+              ),
+            ],
+            matches: [
+              DineInMatchResult(
+                platform: 'dianping',
+                providerDisplayName: '大众点评',
+                merchantId: 'dp1',
+                merchantName: '炉边小馆',
+                matchedDishName: '川菜',
+                url: 'https://example.com/shop',
+                source: 'dianping_open_api',
+                dishes: [
+                  DineInDish(
+                    name: '麻婆豆腐',
+                    price: Money(amount: 28),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('麻婆豆腐'), findsOneWidget);
+    expect(find.text('¥28'), findsOneWidget);
+  });
+
+  testWidgets('去堂食主链接打开失败时回退 fallbackUrl', (tester) async {
+    const launcherChannel = MethodChannel('plugins.flutter.io/url_launcher');
+    final launchedUrls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(launcherChannel, (call) async {
+      if (call.method == 'launch') {
+        final url = call.arguments['url'] as String;
+        launchedUrls.add(url);
+        // 主链接失败，兜底链接成功。
+        return url.contains('fallback');
+      }
+      return true;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(launcherChannel, null));
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DineInExecutionPage(
+          intent: ExecutionIntent(
+            recipe: RecipeModel(
+              id: 'r1',
+              name: '番茄肥牛锅',
+              description: '热一点。',
+            ),
+            pairings: [],
+            sourceTags: ['热菜'],
+          ),
+          snapshot: DineInExecutionSnapshot(
+            status: ExecutionAvailabilityStatus.available,
+            providerStates: [
+              ProviderAvailability(
+                platform: 'dianping',
+                displayName: '大众点评',
+                capabilities: ProviderCapabilityMatrix(
+                  supportsMerchantSearch: true,
+                ),
+              ),
+            ],
+            matches: [
+              DineInMatchResult(
+                platform: 'dianping',
+                providerDisplayName: '大众点评',
+                merchantId: 'dp1',
+                merchantName: '炉边小馆',
+                matchedDishName: '番茄肥牛锅',
+                url: 'https://primary.example.com/shop',
+                fallbackUrl: 'https://fallback.example.com/shop',
+                source: 'dianping_open_api',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('查看大众点评'));
+    await tester.pumpAndSettle();
+
+    expect(launchedUrls, [
+      'https://primary.example.com/shop',
+      'https://fallback.example.com/shop',
+    ]);
+  });
+
+  testWidgets('去堂食所有链接都失败时给出 SnackBar 提示', (tester) async {
+    const launcherChannel = MethodChannel('plugins.flutter.io/url_launcher');
+    final launchedUrls = <String>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(launcherChannel, (call) async {
+      if (call.method == 'launch') {
+        launchedUrls.add(call.arguments['url'] as String);
+        return false;
+      }
+      return true;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding
+        .instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(launcherChannel, null));
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: DineInExecutionPage(
+          intent: ExecutionIntent(
+            recipe: RecipeModel(
+              id: 'r1',
+              name: '番茄肥牛锅',
+              description: '热一点。',
+            ),
+            pairings: [],
+            sourceTags: ['热菜'],
+          ),
+          snapshot: DineInExecutionSnapshot(
+            status: ExecutionAvailabilityStatus.available,
+            providerStates: [
+              ProviderAvailability(
+                platform: 'dianping',
+                displayName: '大众点评',
+                capabilities: ProviderCapabilityMatrix(
+                  supportsMerchantSearch: true,
+                ),
+              ),
+            ],
+            matches: [
+              DineInMatchResult(
+                platform: 'dianping',
+                providerDisplayName: '大众点评',
+                merchantId: 'dp1',
+                merchantName: '炉边小馆',
+                matchedDishName: '番茄肥牛锅',
+                url: 'https://primary.example.com/shop',
+                fallbackUrl: 'https://fallback.example.com/shop',
+                source: 'dianping_open_api',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('查看大众点评'));
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(launchedUrls.length, 2);
+    expect(find.text('大众点评暂时无法打开'), findsOneWidget);
   });
 }

@@ -10,11 +10,6 @@ class DianpingProvider extends ExecutionProxyPlatformProvider {
           deliveryMatchPath: EnvConfig.dianpingDeliveryMatchPath,
           dineInMatchPath: EnvConfig.dianpingDineInMatchPath,
           capabilities: const ProviderCapabilityMatrix(
-            supportsDishSearch: true,
-            supportsMerchantSearch: true,
-            supportsPrefillCart: true,
-            supportsMerchantDetail: true,
-            supportsReservation: true,
             supportsNavigation: true,
           ),
         );
