@@ -1,20 +1,20 @@
 # 《吃什么》项目交接文档（Handoff）
 
-> 交接时间：2026-11-14。给下一个接手本项目的 Agent：先看这份文档再动手，能避免重复踩坑。
+> 交接时间：2026-11-15。给下一个接手本项目的 Agent：先看这份文档再动手，能避免重复踩坑。
 
 ## 一、当前状态总览
 
 | 模块 | 状态 | 说明 |
 | --- | --- | --- |
 | iOS App Store | **已上架** | 1.0 版已在售（https://apps.apple.com/app/id6829432497） |
-| iOS 1.1 | **已上传，待提审** | 1.1.0(5) 已上传 App Store Connect（UPLOAD SUCCEEDED），Apple 后台处理构建版本中，处理完成后需提交审核 |
+| iOS 1.1 | **已提审，等待审核** | 1.1.0(5) 已于 2026-11-15 提交 App Review；ASC API 与 Chrome 页面均确认 `WAITING_FOR_REVIEW`，当前选择审核通过后自动发布 |
 | 运营后台 | **已上线生产** | https://eatwhat.monkeykingfury.com/admin（admin / 与测试账号同密码） |
 | 模拟器 | **可正常测试** | 首页/主题/弹簧物理/多人输入均可用；旧包带 result_demo 会卡启动页，勿用该参数 |
 | 美团外卖 | **外部审核阻塞** | 资质认证第 1/4 步（申请单 10475），接口 failCode 11005，已发催审邮件 |
 
 ## 二、待办清单（按优先级）
 
-1. **iOS 1.1 提审跟进**：Apple 处理构建版本完成后，在 App Store Connect 把 1.1 提交审核并跟进发布。用 `scripts/support/` 无专用脚本，走 ASC 网页或 ASC API（见下「凭据与密钥引用」）。
+1. **iOS 1.1 审核跟进**：1.1.0(5) 已提审，勿重复提交。持续核对 `WAITING_FOR_REVIEW → IN_REVIEW → APPROVED/READY_FOR_SALE`；当前为审核通过后自动发布，若被拒绝则先处理审核问题。
 2. **Android 上架**：Google Play 注册（$25，用户侧）+ 最新 AAB 构建（`scripts/build_release_client.sh aab`）；国内渠道需 App 备案 + 软著。
 3. **合规材料**：工信部 App 备案、软著申请（清单见 `build/release-prep/onboarding-checklist.md`，隐私政策/用户协议草稿在同目录）。
 4. **美团审核跟进**：每天 10:00/16:00 cron 监控（见下「监控机制」）。获批后按 `build/meituan-review-status/api-application-draft.md` 提交四接口上线申请 → 真实端到端下单验证。
@@ -39,7 +39,7 @@
 ### 监控机制
 - cron `5f8b7f4e-498b-445a-9331-7d21faa2a84e`「美团开放平台审核监控」：每天 10:00/16:00（Asia/Shanghai），真实 Chrome 读审核页 + 生产探针 + apple 收件箱美团邮件检查（rev 5）。
 - 快照：`build/meituan-review-status/latest.json`、`delivery-probe-latest.json`（原子写）。
-- iOS 1.1 提审监控：后台 Monitor 每 90 秒查 ASC builds 列表，出现 1.1 即提审（如已超时可重设）。
+- iOS 1.1：构建处理与提审监控已结束；版本 ID `6df05523-ed6d-4f2b-bb5d-d5c12fa4c097`，2026-11-15 已确认 `WAITING_FOR_REVIEW`，不要重复创建 submission。
 
 ## 四、凭据与密钥引用（勿打印到对话/日志）
 
@@ -51,10 +51,10 @@
 
 ## 五、给下一个 Agent 的操作指引
 
-### 提审 iOS 1.1
-1. 查构建版本是否处理完成：`python3` 用 eatwhat 团队 key 查 `https://api.appstoreconnect.apple.com/v1/apps/6829432497/builds`（出现 version=5 即处理完成）。
-2. 提审：在 ASC 的「吃什么」应用的 iOS App 里选择 1.1 构建版本，填更新说明后提交审核（或用 ASC API 创建 appStoreVersionSubmission）。
-3. 跟进审核状态，通过后发布。
+### 跟进 iOS 1.1 审核
+1. 用 eatwhat 团队 key 查 `https://api.appstoreconnect.apple.com/v1/appStoreVersions/6df05523-ed6d-4f2b-bb5d-d5c12fa4c097`，读取 `appStoreState` / `appVersionState`。
+2. 当前已提交且页面显示「正在等待审核 / 已提交 1 个项目审核」，不要再次点击提交。API 创建 submission 曾返回 403（仅允许 DELETE）；如需网页操作，使用已登录的真实 Chrome。
+3. 跟进 `IN_REVIEW → APPROVED/READY_FOR_SALE`；当前选择审核通过后自动发布。若状态变为 `REJECTED`，先读 App 审核页与 apple 邮箱里的具体原因再修复。
 
 ### 部署运营后台更新
 1. 改代码后同步：`scp` admin 与 support 文件到 `/opt/eatwhat-backend/`（连接方式见「生产部署架构」）。
@@ -62,8 +62,8 @@
 3. 验证 `https://eatwhat.monkeykingfury.com/admin` 与 `/admin/api/stats`（带 admin token）。
 
 ### 构建与测试
-- iOS 最新包：`bash scripts/build_release_client.sh ios`（no-codesign）→ 解锁签名钥匙串 → `xcodebuild archive` → 手工 `Payload/Runner.app` zip 成 IPA（勿用 exportArchive，会 Copy failed）。
-- 上传：`xcrun altool --upload-app -f <ipa> -t ios --apiKey 225ZN37C2H --apiIssuer e79e0f6f-...`。
+- iOS 最新包：`bash scripts/build_release_client.sh ios`（no-codesign）→ 解锁签名钥匙串 → `xcodebuild archive` → 手工打包 IPA（勿用 exportArchive，会 Copy failed）。IPA 根目录必须同时包含 `Payload/` 和 Archive 顶层的 `SwiftSupport/`；本次实际修复包为 `build/ios/ipa-1.1.0/EatWhat-1.1.0-swiftsupport.ipa`。
+- 上传前先跑 `xcrun altool --validate-app -f <ipa> --api-key 225ZN37C2H --api-issuer <issuer-id>`；再用同参数执行 `--upload-app`。上传后保存 Delivery UUID，并用 `xcrun altool --build-status --delivery-id <uuid> --api-key ... --api-issuer ...` 核验，不能只凭 `UPLOAD SUCCEEDED` 判定可提审。
 - 模拟器：用 `flutter build ios --debug --simulator --dart-define=DEBUG_MODE=true`（**勿加 V2_DEBUG_BOOTSTRAP=result_demo，会卡启动页**），`xcrun simctl install` 后 launch。
 
 ### 美团跟进
@@ -76,7 +76,7 @@
 - 签名失败 errSecInternalComponent：先解锁 `eatwhat-signing.keychain-db` + set-key-partition-list。
 - 模拟器启动卡金色碗页：是 `V2_DEBUG_BOOTSTRAP=result_demo` 导致，去掉该参数重新构建。
 - 运营后台管理员密码与测试账号一致（客户端可见），建议后续换独立强密码。
-- 上传后 Apple 处理构建版本可能需 30 分钟~数小时，用 Monitor 盯 builds 出现再提审，不必干等。
+- 手工 IPA 若只有 `Payload/`，Apple 会以 90426（SwiftSupport missing）拒绝且 builds 列表长期不出现；必须从对应 `.xcarchive/SwiftSupport` 补齐后重打包。2026-11-15 首次 Delivery UUID `ec6a4bba-...` 即因此 FAILED；修复后 Delivery UUID `c1d04afc-c16f-46c9-80b3-3dff15dc5269` 已为 VALID。另有 iOS 13 deployment target 警告（90068），2027-04 后才需升至 iOS 15，本次不阻塞。
 - 上传 iOS 时遇到 DSA「交易商状态」提示需先完成合规（商务→完成合规要求→我是交易商→填地址/电话/邮箱）。
 
 🤖 Generated with [Qoder](https://qoder.com)
